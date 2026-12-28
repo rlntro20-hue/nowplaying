@@ -1,0 +1,74 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Template Now Playing</title>
+<meta name="claude:search" content="Template video bergaya layar now playing ponsel lawas. Pilih foto dan lagu, atur teks dan efek, lalu ekspor video.">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@700&family=Pixelify+Sans:wght@600&display=swap" rel="stylesheet">
+<style>body{margin:0 auto;max-width:420px;padding:16px;background:#000;color:#e8edd8;font:700 16px 'Courier Prime',monospace}label{display:block;margin:12px 0}input,textarea,button{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:#161616;border:1px solid #666;padding:8px}canvas{width:100%;margin-top:12px}a{color:#e8edd8}</style></head><body>
+<canvas id="c" width="720" height="1280"></canvas>
+<label>Foto<input type="file" id="foto" accept="image/*"></label>
+<label>Lagu<input type="file" id="lagu" accept="audio/*"></label>
+<label>Judul<input id="judul"></label>
+<label>Artis<input id="artis"></label>
+<label>Lirik, satu baris per tampilan: masuk - keluar | teks<textarea id="teks" rows="4" placeholder="0:03 - 0:07 | baris pertama&#10;0:08 - 0:12 | baris kedua"></textarea></label>
+<p><label><input type="checkbox" id="cembung" checked style="width:auto"> Layar cembung</label><label><input type="checkbox" id="crt" checked style="width:auto"> Efek CRT</label><label><input type="checkbox" id="vhs" checked style="width:auto"> Efek VHS</label></p>
+<p id="info">Pilih foto dan lagu, lalu tekan Preview.</p>
+<button id="pre">Preview</button><button id="go" style="margin-top:8px">Ekspor video</button><script>
+const $=id=>document.getElementById(id),c=$('c'),out=c.getContext('2d'),mk=()=>Object.assign(document.createElement('canvas'),{width:720,height:1280}),o=mk(),x=o.getContext('2d'),m=mk(),mx=m.getContext('2d');let img,an,bars=new Uint8Array(64),busy=false;
+$('foto').onchange=e=>{const i=new Image();i.onload=()=>{img=i;draw()};const r=new FileReader();r.onload=()=>i.src=r.result;r.readAsDataURL(e.target.files[0])};
+let ac,dest,buf,src,t0=0;
+const audio={get duration(){return buf?buf.duration:0},get currentTime(){return src?ac.currentTime-t0:0},
+play(){src=ac.createBufferSource();src.buffer=buf;src.connect(an);src.onended=()=>{src=null;if(this.onended)this.onended()};t0=ac.currentTime;src.start()},
+pause(){if(src){src.onended=null;src.stop();src=null}}};
+function siap(){if(ac)return;ac=new(window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=128;an.connect(ac.destination);if(ac.createMediaStreamDestination){dest=ac.createMediaStreamDestination();an.connect(dest)}}
+$('lagu').onchange=async e=>{const f=e.target.files[0];if(!f)return;audio.pause();busy=false;buf=null;$('pre').textContent='Preview';
+try{siap();$('info').textContent='Membaca lagu...';const data=await f.arrayBuffer();
+buf=await new Promise((ok,no)=>ac.decodeAudioData(data,ok,()=>no(new Error('isi file '+f.name+' bukan audio yang dikenali'))));
+$('info').textContent='Lagu siap: '+f.name;draw()}catch(err){$('info').textContent='Gagal: '+err.message}};
+const sec=s=>s.trim().replace(',','.').split(':').reduce((a,v)=>a*60+Number(v),0);
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function tx(s,X,y,size,al='center',f="700 SIZEpx 'Courier Prime',monospace"){x.font=f.replace('SIZE',size);x.textAlign=al;for(const[col,d]of[['#f0405088',3],['#30a0ff88',-3],['#e8edd8',0]]){x.fillStyle=col;x.fillText(s,X+d,y,620)}}
+function wrap(s,y){const f="600 SIZEpx 'Pixelify Sans',monospace";x.font=f.replace('SIZE',40);let l='';for(const w of s.split(' ')){if(l&&x.measureText(l+' '+w).width>580){tx(l,360,y,40,'center',f);y+=48;l=w}else l=l?l+' '+w:w}tx(l,360,y,40,'center',f)}
+function line(y){x.fillStyle='#cfd6c0';x.fillRect(50,y,620,2)}
+function draw(){const t=audio.currentTime||0,d=audio.duration||0;
+x.fillStyle='#090909';x.fillRect(0,0,720,1280);
+for(let i=0;i<2500;i++){x.fillStyle='#ffffff14';x.fillRect(Math.random()*720,Math.random()*1280,2,2)}
+for(let i=0;i<4;i++){x.fillStyle='#e8edd8';x.fillRect(60+i*12,226-i*7,8,8+i*7)}
+x.strokeStyle='#e8edd8';x.lineWidth=3;x.strokeRect(610,212,44,22);x.fillRect(616,217,28,12);
+tx($('artis').value,360,232,30);line(250);
+if(img){const s=Math.min(img.width,img.height);x.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,180,270,360,360)}else{x.strokeRect(180,270,360,360)}
+tx($('judul').value,360,690,44);tx($('artis').value,360,735,30);
+let cur='';for(const r of $('teks').value.split('\n')){const[w,...b]=r.split('|'),[m,k]=w.split('-');if(b.length&&k&&t>=sec(m)&&t<sec(k))cur=b.join('|').trim()}if(cur)wrap(cur,830);
+if(an)an.getByteFrequencyData(bars);
+for(let i=0;i<24;i++){const n=1+Math.floor(bars[i*2]/32);for(let k=0;k<n;k++){x.fillStyle='#e8edd8';x.fillRect(65+i*25,1040-k*11,20,7)}}
+x.strokeRect(65,1062,590,14);x.fillRect(65,1062,d?590*t/d:0,14);
+tx(fmt(t),65,1112,28,'left');tx(fmt(d),655,1112,28,'right');line(1140);tx('Pause',65,1185,30,'left');tx('Back',655,1185,30,'right');
+fx()}
+function fx(){const on=id=>$(id).checked,t=performance.now()/1000;
+if(on('vhs')){for(let i=0;i<5;i++){const y=Math.random()*1260,h=4+Math.random()*16;x.drawImage(o,0,y,720,h,Math.random()*30-15,y,720,h)}
+const b=(t*220)%1380-100;x.drawImage(o,0,b,720,60,14,b,720,60);for(let i=0;i<500;i++){x.fillStyle='#ffffff55';x.fillRect(Math.random()*720,b+Math.random()*60,6,2)}}
+out.fillStyle='#000';out.fillRect(0,0,720,1280);
+if(on('cembung')){mx.fillStyle='#000';mx.fillRect(0,0,720,1280);
+for(let y=0;y<1280;y+=4){const n=y/640-1,w=720*(.99-.07*n*n);mx.drawImage(o,0,y,720,4,(720-w)/2,y,w,4)}
+for(let X=0;X<720;X+=4){const n=X/360-1,h=1280*(.99-.05*n*n);out.drawImage(m,X,0,4,1280,X,(1280-h)/2,4,h)}}else out.drawImage(o,0,0);
+if(on('crt')){out.fillStyle='#0005';for(let y=0;y<1280;y+=4)out.fillRect(0,y,720,2);
+const g=out.createRadialGradient(360,640,300,360,640,760);g.addColorStop(0,'#0000');g.addColorStop(1,'#000c');out.fillStyle=g;out.fillRect(0,0,720,1280)}}
+function loop(){draw();if(busy)requestAnimationFrame(loop)}
+const run=async ekspor=>{if(busy&&$('pre').disabled)return;if(busy&&ekspor){audio.pause();busy=false;$('pre').textContent='Preview'}if(!img||!buf){$('info').textContent='Pilih foto dan lagu dulu.';return}
+ac.resume();
+if(!ekspor){if(busy){audio.pause();busy=false;$('pre').textContent='Preview';return}
+audio.onended=()=>{busy=false;$('pre').textContent='Preview'};audio.play();busy=true;$('pre').textContent='Stop preview';loop();return}
+if(ekspor&&!(window.MediaRecorder&&c.captureStream&&dest))throw new Error('browser ini tidak bisa merekam video, coba Chrome terbaru');
+const type=['video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m)),parts=[];
+const rec=new MediaRecorder(new MediaStream([...c.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]),{mimeType:type,videoBitsPerSecond:6e6});
+rec.ondataavailable=e=>parts.push(e.data);
+rec.onstop=async()=>{const e=type.includes('mp4')?'mp4':'webm',blob=new Blob(parts,{type}),name='now_playing.'+e;
+const dl=window.claude&&await window.claude.use('downloads');
+const a=document.createElement('a');a.href=dl?'#':URL.createObjectURL(blob);a.download=name;a.textContent='Simpan video ('+e.toUpperCase()+')';
+if(dl)a.onclick=ev=>{ev.preventDefault();dl.save({filename:name,data:blob}).catch(gagal)};
+$('info').replaceChildren(a)};
+$('pre').disabled=true;audio.onended=()=>{busy=false;$('pre').disabled=false;rec.stop()};
+audio.play();rec.start();busy=true;loop();$('info').textContent='Merekam... biarkan halaman tetap terbuka sampai lagu selesai.'};
+const gagal=e=>$('info').textContent='Gagal: '+e.message;
+window.onerror=m=>gagal({message:m});
+$('pre').onclick=()=>run(false).catch(gagal);$('go').onclick=()=>run(true).catch(gagal);
+document.querySelectorAll('input:not([type=file]),textarea').forEach(e=>e.addEventListener('input',draw));draw();
+document.fonts.load("600 40px 'Pixelify Sans'").then(draw,()=>{});
+</script></body></html>
